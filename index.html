@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>TP 2 — Comparateur SodaStream vs bouteilles du commerce</title>
+  <style>
+    /* Mise en forme simple de la page et des blocs */
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 720px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+    }
+
+    .bloc {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .bloc h2 {
+      margin-top: 0;
+      font-size: 1.1rem;
+    }
+
+    .ligne {
+      margin-bottom: 0.6rem;
+    }
+
+    button {
+      padding: 0.5rem 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .resultat {
+      font-weight: bold;
+      margin-top: 0.6rem;
+    }
+
+    .erreur {
+      color: #b91c1c;
+    }
+  </style>
+</head>
+<body>
+  <h1>Comparateur SodaStream vs bouteilles du commerce</h1>
+  <p>Application Web 100 % locale : simule la rentabilité et l'impact écologique d'une machine SodaStream sur une durée donnée.</p>
+
+  <div class="bloc">
+    <h2>Vos habitudes de consommation</h2>
+    <div class="ligne">
+      <label for="conso-hebdo">Consommation hebdomadaire d'eau gazeuse (en litres) :</label>
+      <input type="number" id="conso-hebdo" step="0.5" value="5">
+    </div>
+    <div class="ligne">
+      <label for="duree-mois">Durée de la simulation (en mois) :</label>
+      <input type="number" id="duree-mois" value="6">
+    </div>
+  </div>
+
+  <div class="bloc">
+    <h2>Bouteilles du commerce</h2>
+    <div class="ligne">
+      <label for="prix-bouteille">Prix d'une bouteille du commerce (en €) :</label>
+      <input type="number" id="prix-bouteille" step="0.01" value="0.65">
+    </div>
+    <div class="ligne">
+      <label for="contenance-bouteille">Contenance d'une bouteille (en litres) :</label>
+      <input type="number" id="contenance-bouteille" step="0.1" value="1">
+    </div>
+  </div>
+
+  <div class="bloc">
+    <h2>Machine SodaStream</h2>
+    <div class="ligne">
+      <label for="prix-machine">Prix d'achat de la machine (en €) :</label>
+      <input type="number" id="prix-machine" step="0.01" value="119.99">
+    </div>
+    <div class="ligne">
+      <!-- Case à cocher : son état (.checked) vaut true si cochée, false sinon -->
+      <input type="checkbox" id="machine-deja-achetee">
+      <label for="machine-deja-achetee">Machine déjà achetée (coût d'achat non compté)</label>
+    </div>
+    <div class="ligne">
+      <label for="prix-recharge">Prix d'une recharge de gaz CO₂ (en €) :</label>
+      <input type="number" id="prix-recharge" step="0.01" value="13.99">
+    </div>
+    <div class="ligne">
+      <label for="autonomie-recharge">Autonomie d'une recharge (en litres) :</label>
+      <input type="number" id="autonomie-recharge" value="60">
+    </div>
+    <div class="ligne">
+      <!-- Champs facultatifs : laissés vides, l'électricité n'est pas comptée -->
+      <label for="conso-electrique">Consommation électrique de la machine (en kWh par litre, facultatif) :</label>
+      <input type="number" id="conso-electrique" step="0.001" value="0.005">
+    </div>
+    <div class="ligne">
+      <label for="tarif-kwh">Tarif du kWh (en €, facultatif) :</label>
+      <input type="number" id="tarif-kwh" step="0.01" value="0.25">
+    </div>
+  </div>
+
+  <!-- Bouton déclencheur du calcul -->
+  <button type="button" id="btn-calculer">Calculer</button>
+
+  <!-- Zone dédiée à l'affichage des résultats -->
+  <div class="bloc" id="bloc-resultats">
+    <h2>Résultats de la simulation</h2>
+    <p class="resultat" id="resultat-couts">Coûts : -</p>
+    <p class="resultat" id="resultat-economie">Économie : -</p>
+    <p class="resultat" id="resultat-ecologie">Impact écologique : -</p>
+  </div>
+
+  <!-- Balise script placée en fin de body pour que tous les éléments HTML existent déjà -->
+  <script>
+    // ==================== PSEUDO-CODE ====================
+    // 1. Récupérer les éléments HTML utiles grâce à leur id
+    //    (champs de saisie, case à cocher, bouton, zones de résultats)
+    // 2. Attendre un clic sur le bouton "Calculer"
+    // 3. Au clic :
+    //    a. Lire les valeurs saisies et les convertir en nombres
+    //    b. Gérer les cas limites :
+    //       - si un champ obligatoire est vide, non numérique, nul ou négatif
+    //         -> afficher un message d'erreur clair et ne rien calculer
+    //       - les champs électricité sont facultatifs : vides -> 0
+    //    c. Calculer le nombre de semaines de la simulation
+    //       (durée en mois x 52 / 12, soit 4,33 semaines/mois comme au TP 1)
+    //       puis le volume total d'eau gazeuse
+    //       (consommation hebdomadaire x nombre de semaines)
+    //    d. Calculer le nombre de recharges CO₂ nécessaires :
+    //       volume total / autonomie d'une recharge, arrondi à l'entier supérieur
+    //    e. Calculer le coût de la machine : 0 € si "Machine déjà achetée"
+    //       est cochée, sinon le prix saisi
+    //    f. Calculer le coût total SodaStream :
+    //       machine + (nombre de recharges x prix recharge)
+    //       + (volume total x consommation électrique par litre x tarif kWh)
+    //    g. Calculer le nombre de bouteilles du commerce nécessaires
+    //       (volume total / contenance) puis le coût total bouteilles
+    //       (nombre de bouteilles x prix d'une bouteille)
+    //    h. Calculer l'écart : coût bouteilles - coût SodaStream
+    //       - si positif : SodaStream est rentable, message "économie de X €"
+    //       - sinon : message "il reste X € à amortir"
+    //    i. Afficher : les deux coûts totaux, l'économie / le reste à amortir,
+    //       le nombre de recharges CO₂ utilisées et le nombre de bouteilles
+    //       plastique évitées (arrondi à l'entier supérieur)
+    // =====================================================
+
+    // 1. Récupération des éléments HTML
+    const champConsoHebdo = document.getElementById("conso-hebdo");
+    const champDureeMois = document.getElementById("duree-mois");
+    const champPrixBouteille = document.getElementById("prix-bouteille");
+    const champContenanceBouteille = document.getElementById("contenance-bouteille");
+    const champPrixMachine = document.getElementById("prix-machine");
+    const caseDejaAchetee = document.getElementById("machine-deja-achetee");
+    const champPrixRecharge = document.getElementById("prix-recharge");
+    const champAutonomieRecharge = document.getElementById("autonomie-recharge");
+    const champConsoElectrique = document.getElementById("conso-electrique");
+    const champTarifKwh = document.getElementById("tarif-kwh");
+    const boutonCalculer = document.getElementById("btn-calculer");
+    const zoneCouts = document.getElementById("resultat-couts");
+    const zoneEconomie = document.getElementById("resultat-economie");
+    const zoneEcologie = document.getElementById("resultat-ecologie");
+
+    // Fonction utilitaire : lit un champ obligatoire et vérifie qu'il
+    // contient un nombre strictement positif ; renvoie null sinon
+    function lireNombrePositif(champ) {
+      const valeur = Number(champ.value);
+      if (champ.value === "" || isNaN(valeur) || valeur <= 0) {
+        return null;
+      }
+      return valeur;
+    }
+
+    // Fonction utilitaire : lit un champ facultatif (vide ou invalide -> 0)
+    function lireNombreFacultatif(champ) {
+      const valeur = Number(champ.value);
+      if (champ.value === "" || isNaN(valeur) || valeur < 0) {
+        return 0;
+      }
+      return valeur;
+    }
+
+    boutonCalculer.addEventListener("click", function () {
+      // 3a. Lecture et conversion des saisies
+      const consoHebdo = lireNombrePositif(champConsoHebdo);
+      const dureeMois = lireNombrePositif(champDureeMois);
+      const prixBouteille = lireNombrePositif(champPrixBouteille);
+      const contenanceBouteille = lireNombrePositif(champContenanceBouteille);
+      const prixMachine = lireNombrePositif(champPrixMachine);
+      const prixRecharge = lireNombrePositif(champPrixRecharge);
+      const autonomieRecharge = lireNombrePositif(champAutonomieRecharge);
+      const machineDejaAchetee = caseDejaAchetee.checked;
+      const consoElectrique = lireNombreFacultatif(champConsoElectrique);
+      const tarifKwh = lireNombreFacultatif(champTarifKwh);
+
+      // 3b. Gestion des cas limites : message d'erreur clair, pas de calcul absurde
+      if (consoHebdo === null || dureeMois === null || prixBouteille === null ||
+          contenanceBouteille === null || prixRecharge === null || autonomieRecharge === null) {
+        zoneCouts.textContent = "Erreur : tous les champs obligatoires doivent contenir un nombre strictement positif.";
+        zoneCouts.classList.add("erreur");
+        zoneEconomie.textContent = "Économie : -";
+        zoneEconomie.classList.remove("erreur");
+        zoneEcologie.textContent = "Impact écologique : -";
+        return;
+      }
+      if (!machineDejaAchetee && prixMachine === null) {
+        zoneCouts.textContent = "Erreur : saisissez le prix d'achat de la machine, ou cochez « Machine déjà achetée ».";
+        zoneCouts.classList.add("erreur");
+        zoneEconomie.textContent = "Économie : -";
+        zoneEconomie.classList.remove("erreur");
+        zoneEcologie.textContent = "Impact écologique : -";
+        return;
+      }
+      zoneCouts.classList.remove("erreur");
+
+      // 3c. Volume total d'eau gazeuse sur la durée de la simulation
+      const nbSemaines = dureeMois * 52 / 12;
+      const volumeTotal = consoHebdo * nbSemaines;
+
+      // 3d. Nombre de recharges CO₂ : arrondi à l'entier supérieur
+      const nbRecharges = Math.ceil(volumeTotal / autonomieRecharge);
+
+      // 3e. Coût de la machine : 0 € si déjà achetée
+      const coutMachine = machineDejaAchetee ? 0 : prixMachine;
+
+      // 3f. Coût total SodaStream : machine + gaz + électricité
+      const coutElectricite = volumeTotal * consoElectrique * tarifKwh;
+      const coutSodaStream = coutMachine + nbRecharges * prixRecharge + coutElectricite;
+
+      // 3g. Coût total bouteilles du commerce
+      const nbBouteilles = volumeTotal / contenanceBouteille;
+      const coutBouteilles = nbBouteilles * prixBouteille;
+
+      // 3h. Économie réalisée (ou reste à amortir si négatif)
+      const ecart = coutBouteilles - coutSodaStream;
+
+      // 3i. Affichage des résultats dans la page
+      zoneCouts.textContent =
+        "Coût total SodaStream : " + coutSodaStream.toFixed(2) +
+        " € — Coût total bouteilles du commerce : " + coutBouteilles.toFixed(2) + " €";
+
+      if (ecart > 0) {
+        zoneEconomie.textContent =
+          "SodaStream est rentable sur " + dureeMois + " mois : économie de " + ecart.toFixed(2) + " €.";
+      } else {
+        zoneEconomie.textContent =
+          "SodaStream n'est pas rentable sur " + dureeMois + " mois : il reste " +
+          Math.abs(ecart).toFixed(2) + " € à amortir.";
+      }
+
+      zoneEcologie.textContent =
+        "Recharges CO₂ utilisées : " + nbRecharges +
+        " — Bouteilles plastique évitées : " + Math.ceil(nbBouteilles);
+    });
+  </script>
+</body>
+</html>
